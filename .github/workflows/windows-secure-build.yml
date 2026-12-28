@@ -1,0 +1,82 @@
+name: Windows secure build
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [security/windows-hardening]
+    paths: ['.github/workflows/windows-secure-build.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-secure-build-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  RUST_TOOLCHAIN: "1.98.1"
+  PYTHONDONTWRITEBYTECODE: "1"
+
+jobs:
+  audit:
+    if: github.ref == 'refs/heads/security/windows-hardening'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: "3.12"
+      - run: make ci-deps
+  windows:
+    needs: audit
+    runs-on: windows-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: "3.12"
+      - name: Python tests
+        run: |
+          python -m pip install --disable-pip-version-check -e ".[dev]"
+          if ($LASTEXITCODE -ne 0) { throw "pip failed" }
+          python -m pytest -p no:cacheprovider
+      - name: Rust toolchain
+        shell: bash
+        run: |
+          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal --no-self-update
+          rustup default "$RUST_TOOLCHAIN"
+      - name: Windows Rust tests
+        shell: bash
+        run: |
+          export FREEFALL_PYTHON="$(python -c 'import sys; print(sys.executable)')"
+          cargo test --locked --manifest-path clients/Cargo.toml -p freefall-windows
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: "3.13"
+      - name: Build and verify MSI
+        shell: pwsh
+        run: |
+          clients/windows/packaging/build-msi.ps1 -HostPython python
+          $msi = @(Get-ChildItem clients/windows/packaging/out -Filter "Freefall-*-x64.msi")
+          if ($msi.Count -ne 1) { throw "Expected one MSI" }
+          python -I scripts/ci/check_msi.py tables $msi[0].FullName
+          if ($LASTEXITCODE -ne 0) { throw "MSI table check failed" }
+          clients/windows/packaging/check-msi.ps1 -Msi $msi[0].FullName
+          New-Item -ItemType Directory -Force -Path secure-out | Out-Null
+          Copy-Item $msi[0].FullName secure-out/Freefall-windows-x64.msi
+          $file = Get-Item secure-out/Freefall-windows-x64.msi
+          if ($file.Length -gt 300MB) { throw "Artifact exceeds 300 MiB budget" }
+          $hash = (Get-FileHash $file.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  Freefall-windows-x64.msi" | Set-Content secure-out/SHA256SUMS -Encoding ascii
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: freefall-windows-secure
+          path: secure-out/
+          if-no-files-found: error
+          retention-days: 1
