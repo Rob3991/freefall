@@ -29,17 +29,6 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
         with:
           python-version: "3.12"
-      - name: Resolve patched lockfile for review
-        run: |
-          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal --no-self-update
-          cargo update --manifest-path clients/Cargo.toml -p zbus --precise 5.19.1
-          git diff -- clients/Cargo.lock
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
-        with:
-          name: reviewed-cargo-lock-candidate
-          path: clients/Cargo.lock
-          retention-days: 1
-          if-no-files-found: error
       - run: make ci-deps
       - name: Require committed lockfile before Windows build
         run: git diff --exit-code -- clients/Cargo.lock
