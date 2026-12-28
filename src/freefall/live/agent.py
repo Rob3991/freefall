@@ -529,7 +529,7 @@ class LiveAgent:
                 self.metrics.frames_skipped += 1
                 continue
             try:
-                with Image.open(BytesIO(f.jpeg)) as im:
+                with Image.open(BytesIO(f.jpeg), formats=["JPEG"]) as im:
                     img = im.convert("RGB")
             except Exception:
                 continue

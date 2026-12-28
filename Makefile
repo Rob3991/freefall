@@ -299,9 +299,9 @@ ci-secrets: tools-gitleaks
 	$(TOOLS_BIN)/gitleaks detect --source . --no-banner --redact --exit-code 1
 
 # Known vulnerabilities: every exact Python pin (pyproject.toml, all platforms
-# and extras), the DMG's hashed brain lock, the CI tools' lock; then RustSec
+# and extras), the DMG's and Windows MSI's hashed brain locks, the CI tools' lock; then RustSec
 # advisories, licenses and sources (crates.io only) with cargo-deny.
-# The ignore on the two calls that cover Pillow: CVE-2026-137940
+# The ignore on the three calls that cover Pillow: CVE-2026-137940
 # (GHSA-rr9w-vmjp-9cg9, ImageMath crash), fixed upstream but in no release yet,
 # and Freefall never uses ImageMath (public #2860). Remove together
 # with the Pillow bump once a release with the fix ships; `gate.py
@@ -312,6 +312,8 @@ ci-deps: tools-python tools-cargo-deny
 	$(TPY)/pip-audit --strict --progress-spinner off --no-deps --disable-pip --ignore-vuln CVE-2026-137940 -r .scratch/ci/pins.txt
 	@if [ -f scripts/brain-lock.txt ]; then \
 		$(TPY)/pip-audit --strict --progress-spinner off --require-hashes --disable-pip --ignore-vuln CVE-2026-137940 -r scripts/brain-lock.txt; fi
+	@if [ -f scripts/brain-lock-windows.txt ]; then \
+		$(TPY)/pip-audit --strict --progress-spinner off --require-hashes --disable-pip --ignore-vuln CVE-2026-137940 -r scripts/brain-lock-windows.txt; fi
 	$(TPY)/pip-audit --strict --progress-spinner off --require-hashes --disable-pip -r scripts/ci/requirements-tools.txt
 	PATH="$(TOOLCHAIN_BIN):$$PATH" $(TOOLS_BIN)/cargo-deny --manifest-path $(CLIENTS) --locked check
 

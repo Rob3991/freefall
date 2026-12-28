@@ -81,7 +81,7 @@ def crop_png(frame, a):
     """`copy X Y W H`: that region of `frame` as a base64 PNG with its size,
     clipped to the frame, or None when nothing of it is inside."""
     try:
-        img = Image.open(BytesIO(frame.jpeg))
+        img = Image.open(BytesIO(frame.jpeg), formats=["JPEG"])
         box = (max(0, a["x"]), max(0, a["y"]), min(img.width, a["x"] + a["w"]), min(img.height, a["y"] + a["h"]))
         if box[2] - box[0] < 2 or box[3] - box[1] < 2:
             return None
@@ -120,7 +120,7 @@ def stale(cmd, frame, latest, now):
     box = (min(x, u) - 8, min(y, v) - 8, max(x, u) + 9, max(y, v) + 9)
 
     def pixels(f):
-        with Image.open(BytesIO(f.jpeg)) as im:
+        with Image.open(BytesIO(f.jpeg), formats=["JPEG"]) as im:
             return im.crop(box).tobytes()
 
     return pixels(frame) != pixels(latest)

@@ -3365,7 +3365,7 @@ class Brain:
             return
         box = (left, top, right, bottom)
         try:
-            img = Image.open(BytesIO(frame.jpeg))
+            img = Image.open(BytesIO(frame.jpeg), formats=["JPEG"])
             crop = img.crop(box)
             scale = min(4.0, 640 / max(crop.width, crop.height, 1))
             if scale > 1:

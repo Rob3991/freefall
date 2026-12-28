@@ -35,6 +35,7 @@ def tree(tmp_path, pillow="13.0.0"):
     )
     (tmp_path / "scripts").mkdir()
     (tmp_path / "scripts" / "brain-lock.txt").write_text(f"pillow=={pillow} \\\n    --hash=sha256:00\n")
+    (tmp_path / "scripts" / "brain-lock-windows.txt").write_text(f"pillow=={pillow} \\\n    --hash=sha256:00\n")
     (tmp_path / "scripts" / "ci").mkdir()
     (tmp_path / "scripts" / "ci" / "requirements-tools.txt").write_text("ruff==0.9.0 \\\n    --hash=sha256:00\n")
     return tmp_path
@@ -48,7 +49,7 @@ def test_only_the_pillow_advisory_is_ignored_and_only_where_pillow_is_audited(ga
     assert gate.AUDIT_IGNORES == {PILLOW_CVE: ("pillow", "13.0.0")}
     calls = [line for line in MAKEFILE.splitlines() if gate.PIP_AUDIT_CALL.search(line)]
     ignoring = {gate.PIP_AUDIT_CALL.search(line).group(1) for line in calls if "--ignore-vuln" in line}
-    assert ignoring == {".scratch/ci/pins.txt", "scripts/brain-lock.txt"}
+    assert ignoring == {".scratch/ci/pins.txt", "scripts/brain-lock.txt", "scripts/brain-lock-windows.txt"}
     assert all("--strict" in line.split() for line in calls)
     assert all(gate.IGNORE_VULN.findall(line) in ([], [PILLOW_CVE]) for line in calls)
 
@@ -56,10 +57,11 @@ def test_only_the_pillow_advisory_is_ignored_and_only_where_pillow_is_audited(ga
 def test_moving_the_pillow_pin_with_the_ignore_left_fails(gate, tmp_path):
     gate.ROOT = tree(tmp_path, pillow="13.0.1")
     problems = gate.audit_ignore_problems(MAKEFILE)
-    assert len(problems) == 2, problems
+    assert len(problems) == 3, problems
     assert all("pillow==13.0.1" in p and "remove the ignore" in p for p in problems)
     assert any(".scratch/ci/pins.txt" in p for p in problems)
     assert any("scripts/brain-lock.txt" in p for p in problems)
+    assert any("scripts/brain-lock-windows.txt" in p for p in problems)
 
 
 def test_the_unchanged_pin_passes_in_a_tree(gate, tmp_path):

@@ -99,7 +99,7 @@ def fit_frame(frame: Frame, max_edge: int = MAX_EDGE) -> bytes:
         return frame.jpeg
     from PIL import Image
 
-    with Image.open(BytesIO(frame.jpeg)) as im:
+    with Image.open(BytesIO(frame.jpeg), formats=["JPEG"]) as im:
         im = im.convert("RGB")
         im.thumbnail((max_edge, max_edge))
         buf = BytesIO()

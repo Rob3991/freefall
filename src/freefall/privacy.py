@@ -43,7 +43,7 @@ def _box(box) -> tuple[int, int, int, int]:
 def lit_outside(jpeg: bytes, box: tuple[int, int, int, int]) -> float:
     """Share of lit pixels outside `box` (x0, y0, x1, y1) in frame pixels."""
     x0, y0, x1, y1 = _box(box)
-    with Image.open(BytesIO(jpeg)) as im:
+    with Image.open(BytesIO(jpeg), formats=["JPEG"]) as im:
         g = im.convert("L")
     mask = Image.new("L", g.size, 255)
     ImageDraw.Draw(mask).rectangle((x0, y0, x1, y1), fill=0)
@@ -72,7 +72,7 @@ def box_around(
 def lit_outside_rects(jpeg: bytes, rects: list[list[int]], pad: int = 6) -> float:
     """Share of lit pixels outside the union of window rects [x, y, w, h]
     (each grown by `pad` px for JPEG bleed at the mask edge)."""
-    with Image.open(BytesIO(jpeg)) as im:
+    with Image.open(BytesIO(jpeg), formats=["JPEG"]) as im:
         return _lit_outside_rects(im.convert("L"), _rects(rects), pad)
 
 
@@ -161,7 +161,7 @@ class FrameGuard:
         if self.tripped:
             self.blocked += 1
             return False
-        with Image.open(BytesIO(jpeg)) as im:
+        with Image.open(BytesIO(jpeg), formats=["JPEG"]) as im:
             size = im.size
             rects = self.by_size[size] if size in self.by_size else self.any_size
             frac = _lit_outside_rects(im.convert("L"), rects) if rects else 1.0
